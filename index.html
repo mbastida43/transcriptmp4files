@@ -174,7 +174,7 @@ function setUi(l) {
   syncOpts();
 }
 document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setUi(b.dataset.lang));
-setUi(ui);
+// Renderiza uma única vez, já com o status dos modelos, para a seleção não "pular" do padrão para a salva.
 fetch('/models').then(r => r.json()).catch(() => ({})).then(h => { have = h; setUi(ui); });
 function opts() {
   return { model:$('model').value, lang:$('lang').value, translate:$('translate').checked, prompt:$('prompt').value };
