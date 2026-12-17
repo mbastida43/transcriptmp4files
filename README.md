@@ -8,6 +8,8 @@ Turn MP4 videos into text (**TXT**) and subtitles (**SRT**), **100% locally and 
 
 The whole app is two files: `server.py` (Python standard library only, no `pip install`) and `index.html` (the web UI).
 
+![Free Transcription MP4](docs/screenshot.png)
+
 ---
 
 ## How it works
