@@ -8,7 +8,7 @@ Transforme vídeos MP4 em texto (**TXT**) e legendas (**SRT**), **100% local e g
 
 O app inteiro são dois arquivos: `server.py` (só biblioteca padrão do Python, sem `pip install`) e `index.html` (a interface web).
 
-![Free Transcription MP4](docs/screenshot.png)
+![Free Transcription MP4](docs/screenshot-pt.png)
 
 ---
 
