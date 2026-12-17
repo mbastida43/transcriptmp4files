@@ -61,7 +61,7 @@ def ensure_model(mid):
     return path
 
 
-def run(cmd, on_line=None):
+def run(cmd, on_line=None, code="ffmpeg_failed"):
     """Roda cmd lendo o stderr linha a linha (é onde ffmpeg/whisper escrevem o progresso)."""
     p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
                          text=True, encoding="utf-8", errors="replace")
@@ -71,7 +71,7 @@ def run(cmd, on_line=None):
         if on_line:
             on_line(line)
     if p.wait():
-        raise RuntimeError("".join(tail)[-800:])
+        raise RuntimeError(code, "".join(tail)[-800:])  # código traduzido na página + saída bruta da ferramenta
 
 
 def duration(path):
@@ -193,12 +193,13 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     run([str(CLI), "-m", str(model), "-f", str(wav), "-l", lang, *extra, "-pp",
                          "-otxt", "-osrt", "-of", str(base), "-t", str(os.cpu_count() or 4)],
-                        lambda line: (m := re.search(r"progress\s*=\s*(\d+)%", line)) and self.progress(int(m[1])))
+                        lambda line: (m := re.search(r"progress\s*=\s*(\d+)%", line)) and self.progress(int(m[1])), "whisper_failed")
                 finally:
                     wav.unlink(missing_ok=True)
                 return self.emit({"pct": 100, "text": base.with_suffix(".txt").read_text("utf-8", "replace")})
         except Exception as e:
-            return self.emit({"error": str(e)}) if self.streaming else self.send(500, {"error": str(e)})
+            err = {"error": e.args[0], "detail": e.args[1]} if isinstance(e, RuntimeError) and len(e.args) == 2 else {"error": str(e)}
+            return self.emit(err) if self.streaming else self.send(500, err)
         self.send(404, {"error": "not found"})
 
 

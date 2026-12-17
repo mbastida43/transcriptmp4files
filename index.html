@@ -28,7 +28,7 @@
   .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   select { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px; }
   .status { color:var(--mute); font-size:.9rem; margin-top:10px; min-height:1.2em; }
-  .status.err { color:var(--err); }
+  .status.err { color:var(--err); white-space:pre-wrap; }
   textarea { width:100%; height:160px; margin-top:12px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:14px/1.5 ui-monospace,monospace; resize:vertical; }
   .spin::before { content:""; display:inline-block; width:12px; height:12px; margin-right:8px; border:2px solid var(--acc); border-right-color:transparent; border-radius:50%; animation:r .8s linear infinite; vertical-align:-1px; }
   progress { width:100%; height:8px; margin-top:10px; appearance:none; border:0; border-radius:4px; background:var(--line); overflow:hidden; }
@@ -124,6 +124,8 @@ const I18N = {
     converted:'converted', dlModel:m => `Downloading model ${m}... (first time only)`, preparing:'Preparing audio...',
     transcribing:'Transcribing with Whisper...', ready:'✓ Transcription ready', error:'Error: ', lost:'lost connection to the server',
     not_found:'file not found', too_big:'file is empty or larger than 2 GB', no_mp3:'run step 1 first', bad_model:'invalid model',
+    ffmpeg_failed:'audio conversion failed (ffmpeg). Check that the file is a valid MP4 with an audio track. Details:',
+    whisper_failed:'transcription failed (whisper.cpp). Try another model or check available memory. Details:',
     models:['fastest, lowest quality','balanced (recommended)','better quality, slower','high quality',
             'best quality, slowest','Large with 1/3 of the download','fast with good quality','Turbo with 1/3 of the download'],
   },
@@ -137,6 +139,8 @@ const I18N = {
     converted:'convertido', dlModel:m => `Baixando o modelo ${m}... (só na 1ª vez)`, preparing:'Preparando áudio...',
     transcribing:'Transcrevendo com Whisper...', ready:'✓ Transcrição pronta', error:'Erro: ', lost:'conexão com o servidor perdida',
     not_found:'arquivo não encontrado', too_big:'arquivo vazio ou maior que 2 GB', no_mp3:'faça a etapa 1 primeiro', bad_model:'modelo inválido',
+    ffmpeg_failed:'falha ao converter o áudio (ffmpeg). Verifique se o arquivo é um MP4 válido com faixa de áudio. Detalhes:',
+    whisper_failed:'falha na transcrição (whisper.cpp). Tente outro modelo ou verifique a memória disponível. Detalhes:',
     models:['mais rápido, menor qualidade','equilíbrio (recomendado)','melhor qualidade, mais lento','alta qualidade',
             'melhor qualidade, o mais lento','Large com 1/3 do download','rápido com boa qualidade','Turbo com 1/3 do download'],
   },
@@ -204,7 +208,7 @@ function post(url, body, onPct) {
     x.open('POST', url);
     x.upload.onprogress = e => e.lengthComputable && onPct('upload', e.loaded / e.total * 100);
     x.onprogress = read;
-    x.onload = () => { try { read(); } catch {} last.error || x.status >= 400 ? reject(new Error(I18N[ui][last.error] || last.error || x.statusText)) : resolve(last); };
+    x.onload = () => { try { read(); } catch {} last.error || x.status >= 400 ? reject(new Error((I18N[ui][last.error] || last.error || x.statusText) + (last.detail ? '\n' + last.detail.trim().slice(-300) : ''))) : resolve(last); };
     x.onerror = () => reject(new Error(t('lost')));
     x.send(body instanceof Blob ? body : JSON.stringify(body));
   });
