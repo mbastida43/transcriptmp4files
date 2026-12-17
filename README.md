@@ -147,11 +147,11 @@ PORT=9000 WHISPER_MODEL=small python server.py
 
 | Problem | Fix |
 |---|---|
-| `ffmpeg não encontrado no PATH` | Install ffmpeg (see above) and open a new terminal. |
-| `Fora do Windows: instale whisper.cpp...` | On macOS/Linux, put `whisper-cli` in `./bin` (see Requirements). |
+| `ffmpeg not found in PATH` | Install ffmpeg (see above) and open a new terminal. |
+| `Not on Windows: install whisper.cpp...` | On macOS/Linux, put `whisper-cli` in `./bin` (see Requirements). |
 | `whisper-cli.exe` fails to start (missing DLL) | Install the Visual C++ Redistributable x64. |
 | Progress stuck at 0% on Stage 2 | The model is being downloaded on first use; check the terminal. |
-| "arquivo vazio ou maior que 2 GB" | The file exceeds the 2 GB limit; trim or compress the video. |
+| "file is empty or larger than 2 GB" | The file exceeds the 2 GB limit; trim or compress the video. |
 | Port 8000 already in use | Use another port: `PORT=9000`. |
 | Temp folder growing | MP3/TXT/SRT files from previous jobs stay in the temp folder; delete it whenever you like. |
 

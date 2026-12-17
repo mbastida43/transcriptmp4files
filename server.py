@@ -26,7 +26,7 @@ MAX_UPLOAD = 2 * 1024**3  # 2 GB
 
 
 def download(url, dest):
-    print(f"Baixando {url} ...")
+    print(f"Downloading {url} ...")
     tmp = dest.with_suffix(".part")
     with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
         shutil.copyfileobj(r, f, 1 << 20)
@@ -35,11 +35,11 @@ def download(url, dest):
 
 def setup():
     if not shutil.which("ffmpeg"):
-        sys.exit("ffmpeg não encontrado no PATH. Instale: winget install Gyan.FFmpeg")
+        sys.exit("ffmpeg not found in PATH. Install it: winget install Gyan.FFmpeg")
     cli = next(BIN.rglob("whisper-cli.exe" if os.name == "nt" else "whisper-cli"), None) if BIN.exists() else None
     if not cli:
         if os.name != "nt":
-            sys.exit("Fora do Windows: instale whisper.cpp (brew install whisper-cpp) e coloque whisper-cli em ./bin")
+            sys.exit("Not on Windows: install whisper.cpp (brew install whisper-cpp) and put whisper-cli in ./bin")
         BIN.mkdir(exist_ok=True)
         z = BIN / "whisper.zip"
         download(WHISPER_ZIP, z)
@@ -132,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             base = self.job(q)
             f = base and base.with_suffix("." + ext)
             if ext not in ("mp3", "txt", "srt") or not f or not f.exists():
-                return self.send(404, {"error": "arquivo não encontrado"})
+                return self.send(404, {"error": "not_found"})
             ctype = "audio/mpeg" if ext == "mp3" else "text/plain; charset=utf-8"
             return self.send(200, f.read_bytes(), ctype,
                              {"Content-Disposition": f'attachment; filename="transcricao.{ext}"'})
@@ -146,7 +146,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/convert":  # Stage 1: MP4 -> MP3
                 size = int(self.headers.get("Content-Length", 0))
                 if not 0 < size <= MAX_UPLOAD:
-                    return self.send(413, {"error": "arquivo vazio ou maior que 2 GB"})
+                    return self.send(413, {"error": "too_big"})
                 jid = str(uuid.uuid4())
                 mp4 = WORK / f"{jid}.mp4"
                 with open(mp4, "wb") as f:
@@ -174,14 +174,14 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/transcribe":  # Stage 2: MP3 -> TXT + SRT
                 base = self.job(q)
                 if not base or not base.with_suffix(".mp3").exists():
-                    return self.send(404, {"error": "faça o Stage 1 primeiro"})
+                    return self.send(404, {"error": "no_mp3"})
                 opts = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
                 lang = str(opts.get("lang", "auto"))
                 if not re.fullmatch(r"auto|[a-z]{2,3}", lang):
                     lang = "auto"
                 mid = opts.get("model", MODEL)
                 if mid not in WHISPER_MODELS:
-                    return self.send(400, {"error": "modelo inválido"})
+                    return self.send(400, {"error": "bad_model"})
                 self.stream()
                 model = ensure_model(mid)
                 extra = ["-tr"] if opts.get("translate") else []
@@ -205,5 +205,5 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     CLI = setup()
     port = int(os.environ.get("PORT", 8000))
-    print(f"Free Transcription MP4 em http://localhost:{port}  (modelo: {MODEL})")
+    print(f"Free Transcription MP4 at http://localhost:{port}  (model: {MODEL})")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
