@@ -31,6 +31,10 @@
   .status.err { color:var(--err); }
   textarea { width:100%; height:160px; margin-top:12px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:14px/1.5 ui-monospace,monospace; resize:vertical; }
   .spin::before { content:""; display:inline-block; width:12px; height:12px; margin-right:8px; border:2px solid var(--acc); border-right-color:transparent; border-radius:50%; animation:r .8s linear infinite; vertical-align:-1px; }
+  progress { width:100%; height:8px; margin-top:10px; appearance:none; border:0; border-radius:4px; background:var(--line); overflow:hidden; }
+  progress::-webkit-progress-bar { background:var(--line); }
+  progress::-webkit-progress-value { background:var(--acc); transition:width .3s; }
+  progress::-moz-progress-bar { background:var(--acc); }
   @keyframes r { to { transform:rotate(360deg); } }
   details.menu { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:14px; }
   details.menu summary { padding:14px 20px; cursor:pointer; font-weight:600; list-style:none; display:flex; justify-content:space-between; }
@@ -74,6 +78,7 @@
       <input type="file" id="file" accept="video/mp4,.mp4">
       <strong>Clique ou arraste um arquivo .mp4</strong>
     </label>
+    <progress id="p1" max="100" value="0" hidden></progress>
     <div class="status" id="st1"></div>
   </section>
 
@@ -83,6 +88,7 @@
       <button id="go" disabled>Transcrever</button>
       <a class="btn ghost" id="mp3" hidden>Baixar MP3</a>
     </div>
+    <progress id="p2" max="100" value="0" hidden></progress>
     <div class="status" id="st2"></div>
   </section>
 
@@ -137,20 +143,42 @@ function stage(n) {
 }
 function status(el, msg, kind) { el.textContent = msg; el.className = 'status' + (kind ? ' ' + kind : ''); }
 
-async function post(url, body) {
-  const r = await fetch(url, { method:'POST', body: body instanceof Blob ? body : JSON.stringify(body) });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.error || r.statusText);
-  return j;
+// POST que reporta o progresso: envio do arquivo (upload) e as linhas {"pct":n} que o servidor transmite.
+function post(url, body, onPct) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    let seen = 0, last = {};
+    const read = () => {
+      const lines = x.responseText.split('\n');
+      const upto = x.readyState === 4 ? lines.length : lines.length - 1;  // última linha pode estar incompleta
+      for (; seen < upto; seen++) {
+        if (!lines[seen].trim()) continue;
+        last = JSON.parse(lines[seen]);
+        if (last.pct != null) onPct('work', last.pct);
+      }
+    };
+    x.open('POST', url);
+    x.upload.onprogress = e => e.lengthComputable && onPct('upload', e.loaded / e.total * 100);
+    x.onprogress = read;
+    x.onload = () => { try { read(); } catch {} last.error || x.status >= 400 ? reject(new Error(last.error || x.statusText)) : resolve(last); };
+    x.onerror = () => reject(new Error('conexão com o servidor perdida'));
+    x.send(body instanceof Blob ? body : JSON.stringify(body));
+  });
 }
+function bar(el, pct) { el.hidden = false; el.value = pct; }
 
 async function convert(file) {
   if (!file) return;
   if (!/\.mp4$/i.test(file.name)) return status($('st1'), 'Envie um arquivo .mp4', 'err');
-  stage(1); $('go').disabled = true; $('mp3').hidden = $('txt').hidden = $('srt').hidden = $('out').hidden = true;
-  status($('st1'), `Convertendo ${file.name} para MP3...`, 'spin');
+  stage(1); $('go').disabled = true; $('p2').hidden = true; status($('st2'), ''); $('mp3').hidden = $('txt').hidden = $('srt').hidden = $('out').hidden = true;
+  status($('st1'), `Enviando ${file.name}... 0%`, 'spin'); bar($('p1'), 0);
   try {
-    jobId = (await post('/convert', file)).id;
+    jobId = (await post('/convert', file, (phase, pct) => {
+      // upload = 0–30% da barra, conversão ffmpeg = 30–100%
+      bar($('p1'), phase === 'upload' ? pct * .3 : 30 + pct * .7);
+      status($('st1'), phase === 'upload' ? `Enviando ${file.name}... ${Math.floor(pct)}%` : `Convertendo para MP3... ${pct}%`, 'spin');
+    })).id;
+    bar($('p1'), 100);
     status($('st1'), `✓ ${file.name} convertido`);
     $('mp3').href = `/file?id=${jobId}&ext=mp3`; $('mp3').hidden = false;
     $('go').disabled = false; stage(2);
@@ -166,9 +194,13 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); convert(
 $('go').onclick = async () => {
   $('go').disabled = true;
   const o = opts(), opt = $('model').selectedOptions[0];
-  status($('st2'), opt.text.includes('baixa') ? `Baixando o modelo ${o.model} e transcrevendo... (só na 1ª vez)` : 'Transcrevendo com Whisper... (pode levar alguns minutos)', 'spin');
+  status($('st2'), opt.text.includes('baixa') ? `Baixando o modelo ${o.model}... (só na 1ª vez)` : 'Preparando áudio...', 'spin'); bar($('p2'), 0);
   try {
-    const { text } = await post(`/transcribe?id=${jobId}`, o);
+    const { text } = await post(`/transcribe?id=${jobId}`, o, (phase, pct) => {
+      if (phase !== 'work') return;
+      bar($('p2'), pct); status($('st2'), `Transcrevendo com Whisper... ${pct}%`, 'spin');
+    });
+    bar($('p2'), 100);
     if (opt.text.includes('baixa')) opt.text = opt.text.replace(' (baixa na 1ª vez)', ' ✓');
     status($('st2'), '✓ Transcrição pronta');
     $('txt').href = `/file?id=${jobId}&ext=txt`; $('srt').href = `/file?id=${jobId}&ext=srt`;

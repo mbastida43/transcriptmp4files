@@ -61,10 +61,27 @@ def ensure_model(mid):
     return path
 
 
-def run(cmd):
-    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if p.returncode:
-        raise RuntimeError(p.stderr[-800:])
+def run(cmd, on_line=None):
+    """Roda cmd lendo o stderr linha a linha (é onde ffmpeg/whisper escrevem o progresso)."""
+    p = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                         text=True, encoding="utf-8", errors="replace")
+    tail = []
+    for line in p.stderr:
+        tail = (tail + [line])[-20:]
+        if on_line:
+            on_line(line)
+    if p.wait():
+        raise RuntimeError("".join(tail)[-800:])
+
+
+def duration(path):
+    """Duração em segundos (0 se o ffprobe não souber)."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                         capture_output=True, text=True).stdout.strip()
+    try:
+        return float(out)
+    except ValueError:
+        return 0
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -77,6 +94,23 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
         self.wfile.write(data)
+
+    # Resposta em streaming: uma linha JSON por evento ({"pct": n} ... resultado final).
+    def stream(self):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson")
+        self.end_headers()
+        self.streaming, self.last_pct = True, -1
+
+    def emit(self, obj):
+        self.wfile.write(json.dumps(obj).encode() + b"\n")
+        self.wfile.flush()
+
+    def progress(self, pct):
+        pct = max(0, min(99, int(pct)))
+        if pct > self.last_pct:
+            self.last_pct = pct
+            self.emit({"pct": pct})
 
     def job(self, q):
         jid = q.get("id", [""])[0]
@@ -107,6 +141,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         u = urlparse(self.path)
         q = parse_qs(u.query)
+        self.streaming = False
         try:
             if u.path == "/convert":  # Stage 1: MP4 -> MP3
                 size = int(self.headers.get("Content-Length", 0))
@@ -122,11 +157,19 @@ class Handler(BaseHTTPRequestHandler):
                             break
                         f.write(chunk)
                         left -= len(chunk)
+                total = duration(mp4)
+                self.stream()
+
+                def on_line(line):  # ffmpeg -progress: out_time_us=123456
+                    m = re.match(r"out_time_us=(\d+)", line)
+                    if m and total:
+                        self.progress(int(m[1]) / 1e4 / total)
                 try:
-                    run(["ffmpeg", "-y", "-i", str(mp4), "-vn", "-ac", "1", "-b:a", "128k", str(WORK / f"{jid}.mp3")])
+                    run(["ffmpeg", "-y", "-nostats", "-loglevel", "error", "-progress", "pipe:2", "-i", str(mp4),
+                         "-vn", "-ac", "1", "-b:a", "128k", str(WORK / f"{jid}.mp3")], on_line)
                 finally:
                     mp4.unlink(missing_ok=True)
-                return self.send(200, {"id": jid})
+                return self.emit({"pct": 100, "id": jid})
 
             if u.path == "/transcribe":  # Stage 2: MP3 -> TXT + SRT
                 base = self.job(q)
@@ -139,6 +182,7 @@ class Handler(BaseHTTPRequestHandler):
                 mid = opts.get("model", MODEL)
                 if mid not in WHISPER_MODELS:
                     return self.send(400, {"error": "modelo inválido"})
+                self.stream()
                 model = ensure_model(mid)
                 extra = ["-tr"] if opts.get("translate") else []
                 prompt = str(opts.get("prompt", "")).strip()[:500]  # dicionário/vocabulário
@@ -147,13 +191,14 @@ class Handler(BaseHTTPRequestHandler):
                 wav = base.with_suffix(".wav")  # whisper.cpp quer WAV 16 kHz mono
                 run(["ffmpeg", "-y", "-i", str(base.with_suffix(".mp3")), "-ar", "16000", "-ac", "1", str(wav)])
                 try:
-                    run([str(CLI), "-m", str(model), "-f", str(wav), "-l", lang, *extra,
-                         "-otxt", "-osrt", "-of", str(base), "-t", str(os.cpu_count() or 4)])
+                    run([str(CLI), "-m", str(model), "-f", str(wav), "-l", lang, *extra, "-pp",
+                         "-otxt", "-osrt", "-of", str(base), "-t", str(os.cpu_count() or 4)],
+                        lambda line: (m := re.search(r"progress\s*=\s*(\d+)%", line)) and self.progress(int(m[1])))
                 finally:
                     wav.unlink(missing_ok=True)
-                return self.send(200, {"text": base.with_suffix(".txt").read_text("utf-8", "replace")})
+                return self.emit({"pct": 100, "text": base.with_suffix(".txt").read_text("utf-8", "replace")})
         except Exception as e:
-            return self.send(500, {"error": str(e)})
+            return self.emit({"error": str(e)}) if self.streaming else self.send(500, {"error": str(e)})
         self.send(404, {"error": "not found"})
 
 
