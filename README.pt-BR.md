@@ -39,7 +39,7 @@ O app inteiro são dois arquivos: `server.py` (só biblioteca padrão do Python,
 | **Traduzir para inglês** | Gera a tradução em inglês em vez do idioma original (`-tr`). |
 | **Dicionário personalizado** | Nomes e termos técnicos separados por vírgula (máx. 500 caracteres). Enviado ao Whisper como prompt para melhorar a grafia. |
 
-As opções ficam salvas no navegador (`localStorage`).
+As opções e o idioma da interface (botões **EN / PT** no topo, inglês por padrão) ficam salvos no navegador (`localStorage`).
 
 ### Primeira execução
 

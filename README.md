@@ -19,7 +19,7 @@ The whole app is two files: `server.py` (Python standard library only, no `pip i
  ───────────────────                       ──────────────────────────
  1. Pick / drop .mp4   ── POST /convert ──▶ saves MP4 → ffmpeg → MP3 (mono, 128k)
                        ◀── progress % ────  deletes the MP4, returns job id
- 2. Click "Transcrever" ─ POST /transcribe ▶ MP3 → WAV 16 kHz → whisper-cli
+ 2. Click "Transcribe"  ─ POST /transcribe ▶ MP3 → WAV 16 kHz → whisper-cli
                        ◀── progress % ────  writes .txt and .srt
  3. Download           ── GET /file ──────▶ MP3 / TXT / SRT
 ```
@@ -39,7 +39,7 @@ The whole app is two files: `server.py` (Python standard library only, no `pip i
 | **Translate to English** | Outputs an English translation instead of the original language (`-tr`). |
 | **Custom dictionary** | Names and technical terms, comma separated (max 500 chars). Passed to Whisper as a prompt to improve spelling. |
 
-Options are remembered in the browser (`localStorage`).
+Options and the interface language (**EN / PT** buttons at the top, English by default) are remembered in the browser (`localStorage`).
 
 ### First run
 
@@ -118,7 +118,7 @@ Then open **http://localhost:8000** in your browser.
 
 1. Drag an `.mp4` onto the page (or click to choose one) and wait for Stage 1.
 2. Optionally adjust the options in the ⚙ menu.
-3. Click **Transcrever** and wait for Stage 2.
+3. Click **Transcribe** and wait for Stage 2.
 4. Download the **TXT** or **SRT** (or the MP3).
 
 ### Environment variables
