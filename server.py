@@ -1,0 +1,164 @@
+"""Free Transcription MP4 - servidor local (só stdlib).
+Motor: whisper.cpp + modelos GGML, o mesmo stack do OpenWhispr (https://github.com/OpenWhispr/openwhispr).
+Requer ffmpeg no PATH. Rode: python server.py  ->  http://localhost:8000
+"""
+import json, os, re, shutil, subprocess, sys, tempfile, threading, urllib.request, uuid, zipfile
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+
+ROOT = Path(__file__).parent
+BIN = ROOT / "bin"
+WORK = Path(tempfile.gettempdir()) / "free-transcription-mp4"
+# Mesma pasta de modelos do OpenWhispr: quem já usa o app não baixa de novo.
+MODELS = Path.home() / ".cache" / "openwhispr" / "whisper-models"
+# Mesma lista de modelos do OpenWhispr (src/models/modelRegistryData.json)
+WHISPER_MODELS = {
+    "tiny": "ggml-tiny.bin", "base": "ggml-base.bin", "small": "ggml-small.bin",
+    "medium": "ggml-medium.bin", "large": "ggml-large-v3.bin", "large-q5": "ggml-large-v3-q5_0.bin",
+    "turbo": "ggml-large-v3-turbo.bin", "turbo-q5": "ggml-large-v3-turbo-q5_0.bin",
+}
+MODEL = os.environ.get("WHISPER_MODEL", "base")
+DL_LOCK = threading.Lock()  # ponytail: um download por vez, basta para uso local
+WHISPER_ZIP = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
+MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}"
+MAX_UPLOAD = 2 * 1024**3  # 2 GB
+
+
+def download(url, dest):
+    print(f"Baixando {url} ...")
+    tmp = dest.with_suffix(".part")
+    with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
+        shutil.copyfileobj(r, f, 1 << 20)
+    tmp.replace(dest)
+
+
+def setup():
+    if not shutil.which("ffmpeg"):
+        sys.exit("ffmpeg não encontrado no PATH. Instale: winget install Gyan.FFmpeg")
+    cli = next(BIN.rglob("whisper-cli.exe" if os.name == "nt" else "whisper-cli"), None) if BIN.exists() else None
+    if not cli:
+        if os.name != "nt":
+            sys.exit("Fora do Windows: instale whisper.cpp (brew install whisper-cpp) e coloque whisper-cli em ./bin")
+        BIN.mkdir(exist_ok=True)
+        z = BIN / "whisper.zip"
+        download(WHISPER_ZIP, z)
+        zipfile.ZipFile(z).extractall(BIN)
+        z.unlink()
+        cli = next(BIN.rglob("whisper-cli.exe"))
+    ensure_model(MODEL)
+    WORK.mkdir(exist_ok=True)
+    return cli
+
+
+def ensure_model(mid):
+    """Baixa o modelo na primeira vez que ele for escolhido."""
+    path = MODELS / WHISPER_MODELS[mid]
+    with DL_LOCK:
+        if not path.exists():
+            MODELS.mkdir(parents=True, exist_ok=True)
+            download(MODEL_URL.format(path.name), path)
+    return path
+
+
+def run(cmd):
+    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if p.returncode:
+        raise RuntimeError(p.stderr[-800:])
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, code, body, ctype="application/json", extra=None):
+        data = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def job(self, q):
+        jid = q.get("id", [""])[0]
+        try:
+            uuid.UUID(jid)  # bloqueia path traversal
+        except ValueError:
+            return None
+        return WORK / jid
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        if u.path == "/":
+            return self.send(200, (ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if u.path == "/models":
+            return self.send(200, {m: (MODELS / f).exists() for m, f in WHISPER_MODELS.items()})
+        if u.path == "/file":
+            q = parse_qs(u.query)
+            ext = q.get("ext", [""])[0]
+            base = self.job(q)
+            f = base and base.with_suffix("." + ext)
+            if ext not in ("mp3", "txt", "srt") or not f or not f.exists():
+                return self.send(404, {"error": "arquivo não encontrado"})
+            ctype = "audio/mpeg" if ext == "mp3" else "text/plain; charset=utf-8"
+            return self.send(200, f.read_bytes(), ctype,
+                             {"Content-Disposition": f'attachment; filename="transcricao.{ext}"'})
+        self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path == "/convert":  # Stage 1: MP4 -> MP3
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= MAX_UPLOAD:
+                    return self.send(413, {"error": "arquivo vazio ou maior que 2 GB"})
+                jid = str(uuid.uuid4())
+                mp4 = WORK / f"{jid}.mp4"
+                with open(mp4, "wb") as f:
+                    left = size
+                    while left:
+                        chunk = self.rfile.read(min(left, 1 << 20))
+                        if not chunk:
+                            break
+                        f.write(chunk)
+                        left -= len(chunk)
+                try:
+                    run(["ffmpeg", "-y", "-i", str(mp4), "-vn", "-ac", "1", "-b:a", "128k", str(WORK / f"{jid}.mp3")])
+                finally:
+                    mp4.unlink(missing_ok=True)
+                return self.send(200, {"id": jid})
+
+            if u.path == "/transcribe":  # Stage 2: MP3 -> TXT + SRT
+                base = self.job(q)
+                if not base or not base.with_suffix(".mp3").exists():
+                    return self.send(404, {"error": "faça o Stage 1 primeiro"})
+                opts = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)) or 0) or b"{}")
+                lang = str(opts.get("lang", "auto"))
+                if not re.fullmatch(r"auto|[a-z]{2,3}", lang):
+                    lang = "auto"
+                mid = opts.get("model", MODEL)
+                if mid not in WHISPER_MODELS:
+                    return self.send(400, {"error": "modelo inválido"})
+                model = ensure_model(mid)
+                extra = ["-tr"] if opts.get("translate") else []
+                prompt = str(opts.get("prompt", "")).strip()[:500]  # dicionário/vocabulário
+                if prompt:
+                    extra += ["--prompt", prompt]
+                wav = base.with_suffix(".wav")  # whisper.cpp quer WAV 16 kHz mono
+                run(["ffmpeg", "-y", "-i", str(base.with_suffix(".mp3")), "-ar", "16000", "-ac", "1", str(wav)])
+                try:
+                    run([str(CLI), "-m", str(model), "-f", str(wav), "-l", lang, *extra,
+                         "-otxt", "-osrt", "-of", str(base), "-t", str(os.cpu_count() or 4)])
+                finally:
+                    wav.unlink(missing_ok=True)
+                return self.send(200, {"text": base.with_suffix(".txt").read_text("utf-8", "replace")})
+        except Exception as e:
+            return self.send(500, {"error": str(e)})
+        self.send(404, {"error": "not found"})
+
+
+if __name__ == "__main__":
+    CLI = setup()
+    port = int(os.environ.get("PORT", 8000))
+    print(f"Free Transcription MP4 em http://localhost:{port}  (modelo: {MODEL})")
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
