@@ -150,6 +150,7 @@ PORT=9000 WHISPER_MODEL=small python server.py
 | `ffmpeg not found in PATH` | Instale o ffmpeg (veja acima) e abra um terminal novo. |
 | `Not on Windows: install whisper.cpp...` | No macOS/Linux, coloque o `whisper-cli` em `./bin` (veja Requisitos). |
 | `whisper-cli.exe` não abre (falta DLL) | Instale o Visual C++ Redistributable x64. |
+| "falha ao baixar o modelo" | Sem internet ou Hugging Face fora do ar; verifique a conexão e tente de novo. |
 | Progresso parado em 0% na Etapa 2 | O modelo está sendo baixado no primeiro uso; veja o terminal. |
 | "arquivo vazio ou maior que 2 GB" | O arquivo passou do limite de 2 GB; corte ou comprima o vídeo. |
 | Porta 8000 já em uso | Use outra porta: `PORT=9000`. |

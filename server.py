@@ -28,8 +28,12 @@ MAX_UPLOAD = 2 * 1024**3  # 2 GB
 def download(url, dest):
     print(f"Downloading {url} ...")
     tmp = dest.with_suffix(".part")
-    with urllib.request.urlopen(url) as r, open(tmp, "wb") as f:
-        shutil.copyfileobj(r, f, 1 << 20)
+    try:
+        with urllib.request.urlopen(url, timeout=60) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f, 1 << 20)
+    except OSError as e:  # sem internet, timeout, HTTP 404... (URLError é OSError)
+        tmp.unlink(missing_ok=True)
+        raise RuntimeError("download_failed", f"{url}: {e}")
     tmp.replace(dest)
 
 
@@ -204,7 +208,10 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    CLI = setup()
+    try:
+        CLI = setup()
+    except RuntimeError as e:
+        sys.exit(f"Download failed, check your internet connection: {e.args[-1]}")
     port = int(os.environ.get("PORT", 8000))
     print(f"Free Transcription MP4 at http://localhost:{port}  (model: {MODEL})")
     ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
