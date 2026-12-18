@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Free Transcription MP4 — local video to text</title>
+<meta name="description" content="Turn MP4 videos into TXT and SRT subtitles, 100% locally and for free, with whisper.cpp.">
+<meta property="og:title" content="Free Transcription MP4">
+<meta property="og:description" content="Turn MP4 videos into TXT and SRT subtitles, 100% locally and for free.">
+<meta property="og:image" content="screenshot.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+<style>
+  :root { --bg:#0f1115; --card:#181b22; --line:#2a2f3a; --text:#e8eaf0; --mute:#8b93a7; --acc:#6ee7b7; --acc2:#34d399; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  html[lang=en] .pt, html[lang=pt-BR] .en { display:none !important; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  a { color:var(--acc); }
+  .wrap { max-width:1080px; margin:0 auto; padding:0 24px; }
+  code, pre { font-family:ui-monospace,"Cascadia Code",Consolas,monospace; }
+
+  nav { position:sticky; top:0; z-index:5; background:rgba(15,17,21,.85); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
+  nav .wrap { display:flex; align-items:center; gap:24px; height:60px; }
+  nav .logo { font-weight:800; color:var(--text); text-decoration:none; letter-spacing:-.01em; }
+  nav .logo span { color:var(--acc); }
+  nav .links { display:flex; gap:20px; margin-left:auto; }
+  nav .links a { color:var(--mute); text-decoration:none; font-size:.92rem; }
+  nav .links a:hover { color:var(--text); }
+  .langs { display:flex; gap:4px; }
+  .langs button { background:transparent; color:var(--mute); border:1px solid var(--line); border-radius:7px; padding:4px 10px; font:600 .8rem system-ui; cursor:pointer; }
+  .langs button.on { background:var(--acc); color:#000; border-color:var(--acc); }
+
+  .hero { padding:88px 0 40px; text-align:center; position:relative; overflow:hidden; }
+  .hero::before { content:""; position:absolute; inset:-40% 10% auto; height:520px; background:radial-gradient(closest-side,rgba(110,231,183,.16),transparent); pointer-events:none; }
+  .pill { display:inline-block; border:1px solid var(--line); border-radius:999px; padding:4px 14px; color:var(--mute); font-size:.85rem; margin-bottom:22px; }
+  .pill b { color:var(--acc); font-weight:600; }
+  h1 { font-size:clamp(2.4rem,6vw,4rem); line-height:1.05; letter-spacing:-.035em; margin:0 0 18px; }
+  h1 .hl { color:var(--acc); }
+  .lead { color:var(--mute); font-size:1.2rem; max-width:640px; margin:0 auto 32px; }
+  .cta { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .btn { display:inline-flex; align-items:center; gap:8px; background:var(--acc); color:#000; border-radius:10px; padding:12px 22px; font-weight:700; text-decoration:none; border:1px solid var(--acc); }
+  .btn:hover { background:var(--acc2); }
+  .btn.ghost { background:transparent; color:var(--text); border-color:var(--line); }
+  .btn.ghost:hover { border-color:var(--acc); }
+  .shot { margin:56px auto 0; max-width:760px; border-radius:16px; border:1px solid var(--line); box-shadow:0 30px 80px -20px rgba(0,0,0,.7), 0 0 0 1px rgba(110,231,183,.06); overflow:hidden; }
+  .shot img { display:block; width:100%; height:auto; }
+
+  section { padding:72px 0; }
+  .kicker { color:var(--acc); font-weight:700; font-size:.8rem; letter-spacing:.12em; text-transform:uppercase; }
+  h2 { font-size:clamp(1.7rem,3.5vw,2.4rem); letter-spacing:-.02em; margin:6px 0 12px; }
+  .sub { color:var(--mute); max-width:640px; margin:0 0 36px; }
+
+  .steps { display:grid; grid-template-columns:repeat(3,1fr); gap:18px; counter-reset:s; }
+  .step { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px; }
+  .step::before { counter-increment:s; content:counter(s); display:grid; place-items:center; width:34px; height:34px; border-radius:50%; background:var(--acc); color:#000; font-weight:800; margin-bottom:14px; }
+  .step h3, .feat h3 { margin:0 0 6px; font-size:1.05rem; }
+  .step p, .feat p { margin:0; color:var(--mute); font-size:.95rem; }
+
+  .feats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; }
+  .feat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .feat .ic { font-size:1.5rem; margin-bottom:10px; }
+
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; font-size:.95rem; }
+  th, td { padding:12px 16px; text-align:left; border-bottom:1px solid var(--line); }
+  th { color:var(--mute); font-weight:600; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; }
+  tr:last-child td { border-bottom:0; }
+  .stars { color:var(--acc); letter-spacing:1px; white-space:nowrap; }
+  .rec td { background:rgba(110,231,183,.06); }
+  .tag { display:inline-block; background:var(--acc); color:#000; border-radius:6px; padding:1px 7px; font-size:.72rem; font-weight:700; margin-left:6px; vertical-align:1px; }
+  .tablewrap { overflow-x:auto; }
+
+  .req { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .req div { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:22px; }
+  .req h3 { margin:0 0 10px; font-size:1rem; }
+  .req ul { margin:0; padding-left:18px; color:var(--mute); font-size:.93rem; }
+  .req li { margin:4px 0; }
+  .req code { color:var(--text); background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:0 5px; font-size:.85em; }
+
+  .term { background:#0b0d10; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .term .bar { display:flex; align-items:center; gap:6px; padding:10px 14px; border-bottom:1px solid var(--line); }
+  .term .bar i { width:11px; height:11px; border-radius:50%; background:var(--line); }
+  .term .bar button { margin-left:auto; background:transparent; color:var(--mute); border:1px solid var(--line); border-radius:6px; padding:3px 10px; font:600 .78rem system-ui; cursor:pointer; }
+  .term .bar button:hover { color:var(--text); border-color:var(--acc); }
+  .term pre { margin:0; padding:20px 22px; overflow-x:auto; font-size:.92rem; line-height:1.8; }
+  .term .c { color:var(--mute); }
+  .term .p { color:var(--acc); user-select:none; }
+  .note { color:var(--mute); font-size:.92rem; margin-top:14px; }
+
+  details.faq { background:var(--card); border:1px solid var(--line); border-radius:12px; margin-bottom:10px; }
+  details.faq summary { padding:16px 20px; cursor:pointer; font-weight:600; list-style:none; display:flex; justify-content:space-between; }
+  details.faq summary::after { content:"+"; color:var(--acc); font-size:1.2rem; line-height:1; }
+  details.faq[open] summary::after { content:"−"; }
+  details.faq p { margin:0; padding:0 20px 18px; color:var(--mute); }
+
+  footer { border-top:1px solid var(--line); padding:32px 0; color:var(--mute); font-size:.88rem; }
+  footer .wrap { display:flex; gap:16px; flex-wrap:wrap; justify-content:space-between; }
+  footer a { color:var(--mute); }
+
+  @media (max-width:860px) {
+    .steps, .req { grid-template-columns:1fr; }
+    .feats { grid-template-columns:1fr 1fr; }
+    nav .links { display:none; }
+    nav .langs { margin-left:auto; }
+  }
+  @media (max-width:520px) { .feats { grid-template-columns:1fr; } .hero { padding-top:56px; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#">Free Transcription <span>MP4</span></a>
+    <div class="links">
+      <a href="#how"><span class="en">How it works</span><span class="pt">Como funciona</span></a>
+      <a href="#models"><span class="en">Models</span><span class="pt">Modelos</span></a>
+      <a href="#requirements"><span class="en">Requirements</span><span class="pt">Requisitos</span></a>
+      <a href="#install"><span class="en">Install</span><span class="pt">Instalação</span></a>
+      <a href="https://github.com/mbastida43/transcriptmp4files">GitHub</a>
+    </div>
+    <div class="langs"><button data-lang="en">EN</button><button data-lang="pt">PT</button></div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="pill"><b>100%</b> <span class="en">local · free · open source (MIT)</span><span class="pt">local · grátis · código aberto (MIT)</span></div>
+    <h1><span class="en">Turn videos into text.<br><span class="hl">Offline.</span></span><span class="pt">Vídeo em texto.<br><span class="hl">Sem internet.</span></span></h1>
+    <p class="lead">
+      <span class="en">Drop an MP4, get a clean transcript as TXT or ready-to-use SRT subtitles. Everything runs on your computer with whisper.cpp: no account, no upload, no subscription.</span>
+      <span class="pt">Arraste um MP4 e receba a transcrição em TXT ou legendas SRT prontas. Tudo roda no seu computador com o whisper.cpp: sem conta, sem upload, sem assinatura.</span>
+    </p>
+    <div class="cta">
+      <a class="btn" href="#install"><span class="en">Get started</span><span class="pt">Começar</span> →</a>
+      <a class="btn ghost" href="https://github.com/mbastida43/transcriptmp4files">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span class="en">View on GitHub</span><span class="pt">Ver no GitHub</span>
+      </a>
+    </div>
+    <div class="shot">
+      <img class="en" src="screenshot.png" alt="Free Transcription MP4 interface with a finished transcription" width="900" height="1265">
+      <img class="pt" src="screenshot-pt.png" alt="Interface do Free Transcription MP4 com uma transcrição concluída" width="900" height="1265">
+    </div>
+  </div>
+</header>
+
+<section id="how">
+  <div class="wrap">
+    <div class="kicker"><span class="en">How it works</span><span class="pt">Como funciona</span></div>
+    <h2><span class="en">Three steps, no setup screens</span><span class="pt">Três etapas, sem complicação</span></h2>
+    <p class="sub"><span class="en">A tiny Python server runs on your machine and opens a page in your browser. Progress bars show the percentage and the estimated time left.</span><span class="pt">Um pequeno servidor Python roda na sua máquina e abre uma página no navegador. As barras de progresso mostram a porcentagem e o tempo restante estimado.</span></p>
+    <div class="steps">
+      <div class="step">
+        <h3><span class="en">Drop your MP4</span><span class="pt">Arraste o MP4</span></h3>
+        <p><span class="en">The video (up to 2 GB) is converted to MP3 with ffmpeg. The original copy is deleted right after.</span><span class="pt">O vídeo (até 2 GB) é convertido em MP3 com o ffmpeg. A cópia original é apagada logo depois.</span></p>
+      </div>
+      <div class="step">
+        <h3><span class="en">Transcribe</span><span class="pt">Transcreva</span></h3>
+        <p><span class="en">whisper.cpp turns speech into text using all your CPU cores, in the model and language you chose.</span><span class="pt">O whisper.cpp transforma fala em texto usando todos os núcleos da CPU, com o modelo e o idioma que você escolher.</span></p>
+      </div>
+      <div class="step">
+        <h3><span class="en">Download TXT or SRT</span><span class="pt">Baixe TXT ou SRT</span></h3>
+        <p><span class="en">Plain text for notes and documents, or timed SRT subtitles for YouTube, Premiere, DaVinci and VLC.</span><span class="pt">Texto puro para anotações e documentos, ou legendas SRT com tempo para YouTube, Premiere, DaVinci e VLC.</span></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="padding-top:0">
+  <div class="wrap">
+    <div class="feats">
+      <div class="feat"><div class="ic">🔒</div><h3><span class="en">Private by design</span><span class="pt">Privado de verdade</span></h3><p><span class="en">Listens only on 127.0.0.1. Audio and text never leave your computer.</span><span class="pt">Escuta só em 127.0.0.1. Áudio e texto nunca saem do seu computador.</span></p></div>
+      <div class="feat"><div class="ic">🌍</div><h3><span class="en">~70 languages</span><span class="pt">~70 idiomas</span></h3><p><span class="en">Auto-detect or pick the language. Optional translation to English.</span><span class="pt">Detecção automática ou escolha manual. Tradução opcional para inglês.</span></p></div>
+      <div class="feat"><div class="ic">📖</div><h3><span class="en">Custom dictionary</span><span class="pt">Dicionário próprio</span></h3><p><span class="en">Teach it names and jargon so they are spelled right.</span><span class="pt">Ensine nomes e termos técnicos para saírem escritos certo.</span></p></div>
+      <div class="feat"><div class="ic">⏱</div><h3><span class="en">Live progress</span><span class="pt">Progresso ao vivo</span></h3><p><span class="en">Percentage and estimated time left for each step.</span><span class="pt">Porcentagem e tempo restante estimado em cada etapa.</span></p></div>
+      <div class="feat"><div class="ic">🎚</div><h3><span class="en">8 Whisper models</span><span class="pt">8 modelos Whisper</span></h3><p><span class="en">From tiny and fast to large and precise, rated with stars.</span><span class="pt">Do pequeno e rápido ao grande e preciso, com nota em estrelas.</span></p></div>
+      <div class="feat"><div class="ic">📦</div><h3><span class="en">Zero dependencies</span><span class="pt">Zero dependências</span></h3><p><span class="en">Python standard library only. No pip install.</span><span class="pt">Só a biblioteca padrão do Python. Sem pip install.</span></p></div>
+      <div class="feat"><div class="ic">🗣</div><h3><span class="en">EN / PT interface</span><span class="pt">Interface EN / PT</span></h3><p><span class="en">Switch the language with one click, errors included.</span><span class="pt">Troque o idioma com um clique, mensagens de erro incluídas.</span></p></div>
+      <div class="feat"><div class="ic">💸</div><h3><span class="en">Free forever</span><span class="pt">Grátis para sempre</span></h3><p><span class="en">MIT licensed. No API keys, no usage limits.</span><span class="pt">Licença MIT. Sem chave de API, sem limite de uso.</span></p></div>
+    </div>
+  </div>
+</section>
+
+<section id="models">
+  <div class="wrap">
+    <div class="kicker"><span class="en">Models</span><span class="pt">Modelos</span></div>
+    <h2><span class="en">Pick speed or precision</span><span class="pt">Escolha velocidade ou precisão</span></h2>
+    <p class="sub"><span class="en">Not sure? Start with <b>Base</b>. If names or words come out wrong, try <b>Turbo</b>. Each model downloads once, the first time you use it.</span><span class="pt">Na dúvida, comece pelo <b>Base</b>. Se nomes ou palavras saírem errados, tente o <b>Turbo</b>. Cada modelo é baixado uma vez, no primeiro uso.</span></p>
+    <div class="tablewrap">
+    <table>
+      <thead><tr>
+        <th><span class="en">Model</span><span class="pt">Modelo</span></th>
+        <th><span class="en">Accuracy</span><span class="pt">Precisão</span></th>
+        <th><span class="en">Speed</span><span class="pt">Velocidade</span></th>
+        <th><span class="en">Download</span><span class="pt">Download</span></th>
+        <th>RAM</th>
+      </tr></thead>
+      <tbody>
+        <tr><td>Tiny</td><td><span class="stars">★☆☆☆☆</span> <span class="en">Low</span><span class="pt">Baixa</span></td><td><span class="en">Very fast</span><span class="pt">Muito rápido</span></td><td>75 MB</td><td>~0.4 GB</td></tr>
+        <tr class="rec"><td>Base <span class="tag"><span class="en">recommended</span><span class="pt">recomendado</span></span></td><td><span class="stars">★★☆☆☆</span> <span class="en">Fair</span><span class="pt">Razoável</span></td><td><span class="en">Fast</span><span class="pt">Rápido</span></td><td>142 MB</td><td>~0.5 GB</td></tr>
+        <tr><td>Small</td><td><span class="stars">★★★☆☆</span> <span class="en">Good</span><span class="pt">Boa</span></td><td><span class="en">Medium</span><span class="pt">Média</span></td><td>466 MB</td><td>~1 GB</td></tr>
+        <tr><td>Medium</td><td><span class="stars">★★★★☆</span> <span class="en">High</span><span class="pt">Alta</span></td><td><span class="en">Slow</span><span class="pt">Lento</span></td><td>1.5 GB</td><td>~2.5 GB</td></tr>
+        <tr><td>Turbo</td><td><span class="stars">★★★★☆</span> <span class="en">High</span><span class="pt">Alta</span></td><td><span class="en">Medium</span><span class="pt">Média</span></td><td>1.6 GB</td><td>~2.5 GB</td></tr>
+        <tr><td>Turbo (Q5)</td><td><span class="stars">★★★★☆</span> <span class="en">High</span><span class="pt">Alta</span></td><td><span class="en">Medium</span><span class="pt">Média</span></td><td>574 MB</td><td>~1.2 GB</td></tr>
+        <tr><td>Large (Q5)</td><td><span class="stars">★★★★★</span> <span class="en">Best</span><span class="pt">Máxima</span></td><td><span class="en">Slow</span><span class="pt">Lento</span></td><td>1.1 GB</td><td>~2 GB</td></tr>
+        <tr><td>Large</td><td><span class="stars">★★★★★</span> <span class="en">Best</span><span class="pt">Máxima</span></td><td><span class="en">Very slow</span><span class="pt">Muito lento</span></td><td>3 GB</td><td>~4.5 GB</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note"><span class="en">Ratings and RAM are approximate; real speed depends on your CPU.</span><span class="pt">Notas e RAM são aproximadas; a velocidade real depende da sua CPU.</span></p>
+  </div>
+</section>
+
+<section id="requirements">
+  <div class="wrap">
+    <div class="kicker"><span class="en">Requirements</span><span class="pt">Requisitos</span></div>
+    <h2><span class="en">What you need</span><span class="pt">O que você precisa</span></h2>
+    <p class="sub"><span class="en">Internet is only needed on the first run and the first time each model is used. After that, it works fully offline.</span><span class="pt">Internet só na primeira execução e no primeiro uso de cada modelo. Depois funciona totalmente offline.</span></p>
+    <div class="req">
+      <div>
+        <h3>🖥 <span class="en">System</span><span class="pt">Sistema</span></h3>
+        <ul>
+          <li><b>Windows 10/11 x64</b> — <span class="en">fully automatic</span><span class="pt">totalmente automático</span></li>
+          <li><b>macOS</b> — <code>brew install whisper-cpp</code>, <span class="en">then put</span><span class="pt">depois coloque</span> <code>whisper-cli</code> <span class="en">in</span><span class="pt">em</span> <code>./bin</code></li>
+          <li><b>Linux</b> — <span class="en">build whisper.cpp and put</span><span class="pt">compile o whisper.cpp e coloque</span> <code>whisper-cli</code> <span class="en">in</span><span class="pt">em</span> <code>./bin</code></li>
+        </ul>
+      </div>
+      <div>
+        <h3>🧰 Software</h3>
+        <ul>
+          <li><b>Python 3.8+</b> — <span class="en">no packages</span><span class="pt">sem pacotes</span></li>
+          <li><b>ffmpeg + ffprobe</b> <span class="en">in the</span><span class="pt">no</span> <code>PATH</code></li>
+          <li><span class="en">A modern browser</span><span class="pt">Um navegador moderno</span></li>
+          <li><span class="en">Windows: VC++ Redistributable if a DLL is missing</span><span class="pt">Windows: VC++ Redistributable se faltar DLL</span></li>
+        </ul>
+      </div>
+      <div>
+        <h3>⚙ Hardware</h3>
+        <ul>
+          <li><span class="en">Any x64 CPU (more cores = faster)</span><span class="pt">Qualquer CPU x64 (mais núcleos = mais rápido)</span></li>
+          <li><span class="en">0.5–4.5 GB RAM depending on the model</span><span class="pt">0,5–4,5 GB de RAM conforme o modelo</span></li>
+          <li><span class="en">Disk: model size + ~2× the video in temp files</span><span class="pt">Disco: tamanho do modelo + ~2× o vídeo em temporários</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <div class="kicker"><span class="en">Install</span><span class="pt">Instalação</span></div>
+    <h2><span class="en">Up and running in a minute</span><span class="pt">Rodando em um minuto</span></h2>
+    <p class="sub"><span class="en">Install ffmpeg once, clone the project and start the server. Then open</span><span class="pt">Instale o ffmpeg uma vez, clone o projeto e inicie o servidor. Depois abra</span> <a href="http://localhost:8000">http://localhost:8000</a>.</p>
+    <div class="term">
+      <div class="bar"><i></i><i></i><i></i><button id="copy"><span class="en">Copy</span><span class="pt">Copiar</span></button></div>
+<pre id="cmds"><span class="c"># 1. ffmpeg (Windows · macOS · Ubuntu)</span>
+<span class="p">$ </span>winget install Gyan.FFmpeg     <span class="c"># brew install ffmpeg · sudo apt install ffmpeg</span>
+
+<span class="c"># 2. <span class="en">get the code</span><span class="pt">baixe o código</span></span>
+<span class="p">$ </span>git clone https://github.com/mbastida43/transcriptmp4files.git
+<span class="p">$ </span>cd transcriptmp4files
+
+<span class="c"># 3. <span class="en">start</span><span class="pt">inicie</span></span>
+<span class="p">$ </span>python server.py</pre>
+    </div>
+    <p class="note"><span class="en">Optional:</span><span class="pt">Opcional:</span> <code>PORT=9000</code> <span class="en">changes the port and</span><span class="pt">muda a porta e</span> <code>WHISPER_MODEL=small</code> <span class="en">the default model.</span><span class="pt">o modelo padrão.</span></p>
+  </div>
+</section>
+
+<section id="faq" style="padding-top:0">
+  <div class="wrap">
+    <div class="kicker">FAQ</div>
+    <h2><span class="en">Questions</span><span class="pt">Dúvidas</span></h2>
+    <details class="faq"><summary><span class="en">Does my video get uploaded anywhere?</span><span class="pt">Meu vídeo é enviado para algum lugar?</span></summary>
+      <p><span class="en">No. The "upload" goes from your browser to a server on your own machine (127.0.0.1). The only network traffic is downloading whisper.cpp and the models.</span><span class="pt">Não. O "envio" vai do navegador para um servidor na sua própria máquina (127.0.0.1). O único tráfego de rede é o download do whisper.cpp e dos modelos.</span></p></details>
+    <details class="faq"><summary><span class="en">How long does a transcription take?</span><span class="pt">Quanto tempo leva uma transcrição?</span></summary>
+      <p><span class="en">It depends on the model and your CPU. With Base on a modern 4–8 core CPU it is usually faster than the video itself. The page shows the estimated time left while it works.</span><span class="pt">Depende do modelo e da sua CPU. Com o Base numa CPU moderna de 4–8 núcleos costuma ser mais rápido que a duração do vídeo. A página mostra o tempo restante estimado enquanto trabalha.</span></p></details>
+    <details class="faq"><summary><span class="en">Names come out wrong. What can I do?</span><span class="pt">Nomes saem errados. O que eu faço?</span></summary>
+      <p><span class="en">Write them in the Custom dictionary field (comma separated) or choose a more precise model, such as Turbo.</span><span class="pt">Escreva os nomes no campo Dicionário personalizado (separados por vírgula) ou escolha um modelo mais preciso, como o Turbo.</span></p></details>
+    <details class="faq"><summary><span class="en">I already use OpenWhispr. Do I download the models again?</span><span class="pt">Já uso o OpenWhispr. Preciso baixar os modelos de novo?</span></summary>
+      <p><span class="en">No. Models are stored in the same folder OpenWhispr uses (~/.cache/openwhispr/whisper-models).</span><span class="pt">Não. Os modelos ficam na mesma pasta do OpenWhispr (~/.cache/openwhispr/whisper-models).</span></p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>© 2026 Marlon Bastida · <a href="https://github.com/mbastida43/transcriptmp4files/blob/main/LICENSE">MIT License</a></span>
+    <span><span class="en">Built on</span><span class="pt">Feito com</span> <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>, <a href="https://github.com/OpenWhispr/openwhispr">OpenWhispr</a> &amp; <a href="https://ffmpeg.org">FFmpeg</a></span>
+  </div>
+</footer>
+
+<script>
+function setLang(l) {
+  document.documentElement.lang = l === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
+  localStorage.setItem('ftm-site', l);
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
+setLang(localStorage.getItem('ftm-site') || (navigator.language.startsWith('pt') ? 'pt' : 'en'));
+
+document.getElementById('copy').onclick = e => {
+  // Copia só os comandos (linhas com "$ "), sem comentários.
+  const cmds = document.getElementById('cmds').innerText.split('\n').filter(l => l.startsWith('$ ')).map(l => l.slice(2).split('  #')[0].trim());
+  navigator.clipboard.writeText(cmds.join('\n'));
+  const b = e.currentTarget, old = b.innerHTML;
+  b.textContent = '✓'; setTimeout(() => b.innerHTML = old, 1200);
+};
+</script>
+</body>
+</html>

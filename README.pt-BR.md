@@ -26,7 +26,7 @@ O app inteiro são dois arquivos: `server.py` (só biblioteca padrão do Python,
 
 **Etapa 1 — MP4 para MP3.** O vídeo é enviado ao servidor local (máx. **2 GB**), convertido para MP3 mono com o `ffmpeg`, e o MP4 original é apagado. O progresso aparece ao vivo na barra.
 
-**Etapa 2 — Transcrição.** O MP3 é convertido para WAV mono 16 kHz (formato que o whisper.cpp exige) e passado ao `whisper-cli` usando todos os núcleos da CPU. O progresso aparece ao vivo.
+**Etapa 2 — Transcrição.** O MP3 é convertido para WAV mono 16 kHz (formato que o whisper.cpp exige) e passado ao `whisper-cli` usando todos os núcleos da CPU. O progresso aparece ao vivo, com o tempo restante estimado (calculado pelo ritmo real da transcrição) e o tempo total ao terminar.
 
 **Etapa 3 — Download.** O texto aparece na página e pode ser baixado em TXT ou SRT. O MP3 intermediário também pode ser baixado.
 
@@ -34,7 +34,7 @@ O app inteiro são dois arquivos: `server.py` (só biblioteca padrão do Python,
 
 | Opção | O que faz |
 |---|---|
-| **Modelo Whisper** | `tiny`, `base` (padrão), `small`, `medium`, `large`, `large-q5`, `turbo`, `turbo-q5`. Cada modelo é baixado na primeira vez que for escolhido (✓ = já baixado). |
+| **Modelo Whisper** | `tiny`, `base` (padrão), `small`, `medium`, `large`, `large-q5`, `turbo`, `turbo-q5`, cada um com nota de precisão em ★ e velocidade (ex.: `★★☆☆☆ Base · Precisão razoável · Rápido`). Cada modelo é baixado na primeira vez que for escolhido (✓ = já baixado). |
 | **Idioma do áudio** | Detecção automática ou um de ~70 idiomas. Definir o idioma deixa mais rápido e preciso. |
 | **Traduzir para inglês** | Gera a tradução em inglês em vez do idioma original (`-tr`). |
 | **Dicionário personalizado** | Nomes e termos técnicos separados por vírgula (máx. 500 caracteres). Enviado ao Whisper como prompt para melhorar a grafia. |

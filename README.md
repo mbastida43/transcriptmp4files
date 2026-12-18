@@ -26,7 +26,7 @@ The whole app is two files: `server.py` (Python standard library only, no `pip i
 
 **Stage 1 — MP4 to MP3.** The video is uploaded to the local server (max **2 GB**), converted to mono MP3 with `ffmpeg`, and the original MP4 is deleted. Progress is streamed live to the progress bar.
 
-**Stage 2 — Transcribe.** The MP3 is converted to 16 kHz mono WAV (the format whisper.cpp expects) and passed to `whisper-cli` using all CPU cores. Progress is streamed live.
+**Stage 2 — Transcribe.** The MP3 is converted to 16 kHz mono WAV (the format whisper.cpp expects) and passed to `whisper-cli` using all CPU cores. Progress is streamed live, with the estimated time left (based on the real pace of the transcription) and the total time when it finishes.
 
 **Stage 3 — Download.** The text is shown on the page and can be downloaded as TXT or SRT. The intermediate MP3 is also downloadable.
 
@@ -34,7 +34,7 @@ The whole app is two files: `server.py` (Python standard library only, no `pip i
 
 | Option | What it does |
 |---|---|
-| **Whisper model** | `tiny`, `base` (default), `small`, `medium`, `large`, `large-q5`, `turbo`, `turbo-q5`. Each model is downloaded the first time you pick it (✓ = already downloaded). |
+| **Whisper model** | `tiny`, `base` (default), `small`, `medium`, `large`, `large-q5`, `turbo`, `turbo-q5`, each shown with a ★ accuracy rating and a speed label (e.g. `★★☆☆☆ Base · Fair accuracy · Fast`). Each model is downloaded the first time you pick it (✓ = already downloaded). |
 | **Audio language** | Auto-detect or one of ~70 languages. Setting it explicitly is faster and more accurate. |
 | **Translate to English** | Outputs an English translation instead of the original language (`-tr`). |
 | **Custom dictionary** | Names and technical terms, comma separated (max 500 chars). Passed to Whisper as a prompt to improve spelling. |

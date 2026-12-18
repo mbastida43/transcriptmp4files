@@ -43,7 +43,7 @@
   .grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; padding:0 20px 20px; }
   .grid label { display:flex; flex-direction:column; gap:6px; font-size:.85rem; color:var(--mute); }
   .grid .full { grid-column:1/-1; }
-  .grid .check { flex-direction:row; align-items:center; color:var(--text); }
+  .grid .check { flex-direction:row; align-items:center; align-self:end; min-height:40px; color:var(--text); }
   .grid select { width:100%; }
   .grid input[type=text] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px; }
   #summary { color:var(--mute); font-weight:400; font-size:.85rem; margin-left:auto; margin-right:10px; }
@@ -64,13 +64,13 @@
   <details class="menu">
     <summary><span data-i="opts"></span> <span id="summary"></span></summary>
     <div class="grid">
-      <label><span data-i="model"></span>
+      <label class="full"><span data-i="model"></span>
         <select id="model"></select>
       </label>
       <label><span data-i="lang"></span>
         <select id="lang"></select>
       </label>
-      <label class="check full"><input type="checkbox" id="translate"> <span data-i="translate"></span></label>
+      <label class="check"><input type="checkbox" id="translate"> <span data-i="translate"></span></label>
       <label class="full"><span data-i="dict"></span>
         <input type="text" id="prompt" maxlength="500" placeholder="e.g. OpenWhispr, Kubernetes, Python">
       </label>
@@ -127,8 +127,9 @@ const I18N = {
     download_failed:'model download failed. Check your internet connection and try again. Details:',
     ffmpeg_failed:'audio conversion failed (ffmpeg). Check that the file is a valid MP4 with an audio track. Details:',
     whisper_failed:'transcription failed (whisper.cpp). Try another model or check available memory. Details:',
-    models:['fastest, lowest quality','balanced (recommended)','better quality, slower','high quality',
-            'best quality, slowest','Large with 1/3 of the download','fast with good quality','Turbo with 1/3 of the download'],
+    acc:['Low accuracy','Fair accuracy','Good accuracy','High accuracy','Best accuracy'],
+    speed:['Very slow','Slow','Medium speed','Fast','Very fast'], rec:'recommended',
+    left:'left', took:'in', min:'min', s:'s',
   },
   pt: {
     sub:'Vídeo em texto, 100% local e grátis. Nada sai do seu computador.', opts:'⚙ Opções do OpenWhispr',
@@ -143,18 +144,32 @@ const I18N = {
     download_failed:'falha ao baixar o modelo. Verifique sua conexão com a internet e tente de novo. Detalhes:',
     ffmpeg_failed:'falha ao converter o áudio (ffmpeg). Verifique se o arquivo é um MP4 válido com faixa de áudio. Detalhes:',
     whisper_failed:'falha na transcrição (whisper.cpp). Tente outro modelo ou verifique a memória disponível. Detalhes:',
-    models:['mais rápido, menor qualidade','equilíbrio (recomendado)','melhor qualidade, mais lento','alta qualidade',
-            'melhor qualidade, o mais lento','Large com 1/3 do download','rápido com boa qualidade','Turbo com 1/3 do download'],
+    acc:['Precisão baixa','Precisão razoável','Boa precisão','Alta precisão','Precisão máxima'],
+    speed:['Muito lento','Lento','Velocidade média','Rápido','Muito rápido'], rec:'recomendado',
+    left:'restantes', took:'em', min:'min', s:'s',
   },
 };
 let ui = localStorage.getItem('ftm-ui') === 'pt' ? 'pt' : 'en', have = {};
 const t = k => I18N[ui][k];
 
 // Listas do OpenWhispr (modelRegistryData.json / languageRegistry.json)
+// [id, nome, tamanho, precisão 1–5, velocidade 1–5] — notas aproximadas para orientar quem não conhece os modelos.
 const MODELS = [
-  ['tiny','Tiny','75MB'], ['base','Base','142MB'], ['small','Small','466MB'], ['medium','Medium','1.5GB'],
-  ['large','Large','3GB'], ['large-q5','Large (Q5)','1.1GB'], ['turbo','Turbo','1.6GB'], ['turbo-q5','Turbo (Q5)','574MB'],
+  ['tiny','Tiny','75MB',1,5], ['base','Base','142MB',2,4], ['small','Small','466MB',3,3], ['medium','Medium','1.5GB',4,2],
+  ['large','Large','3GB',5,1], ['large-q5','Large (Q5)','1.1GB',5,2], ['turbo','Turbo','1.6GB',4,3], ['turbo-q5','Turbo (Q5)','574MB',4,3],
 ];
+const stars = n => '★'.repeat(n) + '☆'.repeat(5 - n);
+// Duração legível: 75 -> "1 min 15 s"
+const dur = sec => (sec = Math.max(1, Math.round(sec))) < 60 ? `${sec} ${t('s')}` : `${Math.floor(sec / 60)} ${t('min')}${sec % 60 ? ` ${sec % 60} ${t('s')}` : ''}`;
+// Tempo restante a partir do ritmo real do progresso (pct/s desde o primeiro evento).
+function eta() {
+  let t0, p0;
+  return pct => {
+    const now = Date.now();
+    if (t0 == null || pct < p0) { t0 = now; p0 = pct; return ''; }
+    return pct > p0 && pct < 100 ? ` · ~${dur((now - t0) / 1000 / (pct - p0) * (100 - pct))} ${t('left')}` : '';
+  };
+}
 const LANGS = 'auto:,af:Afrikaans,ar:Arabic,hy:Armenian,as:Assamese,az:Azerbaijani,eu:Basque,be:Belarusian,bn:Bengali,bs:Bosnian,bg:Bulgarian,ca:Catalan,zh:Chinese,hr:Croatian,cs:Czech,da:Danish,nl:Dutch,en:English,et:Estonian,fi:Finnish,fr:French,gl:Galician,de:German,el:Greek,gu:Gujarati,he:Hebrew,hi:Hindi,hu:Hungarian,is:Icelandic,id:Indonesian,it:Italian,ja:Japanese,kn:Kannada,kk:Kazakh,ko:Korean,lv:Latvian,lt:Lithuanian,mk:Macedonian,ms:Malay,ml:Malayalam,mt:Maltese,mi:Maori,mr:Marathi,ne:Nepali,no:Norwegian,fa:Persian,pl:Polish,pt:,pa:Punjabi,ro:Romanian,ru:Russian,sa:Sanskrit,sr:Serbian,sd:Sindhi,sk:Slovak,sl:Slovenian,es:Spanish,sw:Swahili,sv:Swedish,tl:Tagalog,ta:Tamil,te:Telugu,th:Thai,tr:Turkish,uk:Ukrainian,ur:Urdu,vi:Vietnamese,cy:Welsh'
   .split(',').map(x => x.split(':'));
 
@@ -169,8 +184,8 @@ function setUi(l) {
   $('prompt').placeholder = (l === 'pt' ? 'ex.: ' : 'e.g. ') + 'OpenWhispr, Kubernetes, Python';
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
   const m = $('model').value || saved.model || 'base', lg = $('lang').value || saved.lang || 'auto';
-  $('model').innerHTML = MODELS.map(([id,n,sz], i) =>
-    `<option value="${id}">${n} · ${sz} · ${t('models')[i]}${have[id] ? ' ✓' : ` (${t('firstDl')})`}</option>`).join('');
+  $('model').innerHTML = MODELS.map(([id,n,sz,a,v]) =>
+    `<option value="${id}">${stars(a)}  ${n} · ${t('acc')[a-1]} · ${t('speed')[v-1]} · ${sz}${id === 'base' ? ` (${t('rec')})` : ''}${have[id] ? ' ✓' : ` (${t('firstDl')})`}</option>`).join('');
   $('lang').innerHTML = LANGS.map(([c,n]) => `<option value="${c}">${n || t(c)}</option>`).join('');
   $('model').value = m; $('lang').value = lg;
   syncOpts();
@@ -184,7 +199,7 @@ function opts() {
 function syncOpts() {
   const o = opts();
   localStorage.setItem('ftm-opts', JSON.stringify(o));
-  $('summary').textContent = `${$('model').selectedOptions[0]?.text.split(' · ')[0] || ''} · ${$('lang').selectedOptions[0].text}${o.translate ? ' → EN' : ''}`;
+  $('summary').textContent = `${MODELS.find(m => m[0] === o.model)?.[1] || ''} · ${$('lang').selectedOptions[0].text}${o.translate ? ' → EN' : ''}`;
 }
 ['model','lang','translate','prompt'].forEach(id => $(id).onchange = syncOpts);
 
@@ -222,11 +237,12 @@ async function convert(file) {
   if (!/\.mp4$/i.test(file.name)) return status($('st1'), t('notMp4'), 'err');
   stage(1); $('go').disabled = true; $('p2').hidden = true; status($('st2'), ''); $('mp3').hidden = $('txt').hidden = $('srt').hidden = $('out').hidden = true;
   status($('st1'), `${t('sending')} ${file.name}... 0%`, 'spin'); bar($('p1'), 0);
+  const left = eta();
   try {
     jobId = (await post('/convert', file, (phase, pct) => {
       // upload = 0–30% da barra, conversão ffmpeg = 30–100%
       bar($('p1'), phase === 'upload' ? pct * .3 : 30 + pct * .7);
-      status($('st1'), phase === 'upload' ? `${t('sending')} ${file.name}... ${Math.floor(pct)}%` : `${t('converting')} ${pct}%`, 'spin');
+      status($('st1'), phase === 'upload' ? `${t('sending')} ${file.name}... ${Math.floor(pct)}%` : `${t('converting')} ${pct}%${left(pct)}`, 'spin');
     })).id;
     bar($('p1'), 100);
     status($('st1'), `✓ ${file.name} ${t('converted')}`);
@@ -243,16 +259,16 @@ drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); convert(
 
 $('go').onclick = async () => {
   $('go').disabled = true;
-  const o = opts();
+  const o = opts(), left = eta(), start = Date.now();
   status($('st2'), have[o.model] ? t('preparing') : t('dlModel')(o.model), 'spin'); bar($('p2'), 0);
   try {
     const { text } = await post(`/transcribe?id=${jobId}`, o, (phase, pct) => {
       if (phase !== 'work') return;
-      bar($('p2'), pct); status($('st2'), `${t('transcribing')} ${pct}%`, 'spin');
+      bar($('p2'), pct); status($('st2'), `${t('transcribing')} ${pct}%${left(pct)}`, 'spin');
     });
     bar($('p2'), 100);
     if (!have[o.model]) { have[o.model] = true; setUi(ui); }
-    status($('st2'), t('ready'));
+    status($('st2'), `${t('ready')} ${t('took')} ${dur((Date.now() - start) / 1000)}`);
     $('txt').href = `/file?id=${jobId}&ext=txt`; $('srt').href = `/file?id=${jobId}&ext=srt`;
     $('txt').hidden = $('srt').hidden = $('out').hidden = false;
     $('out').value = text.trim();
