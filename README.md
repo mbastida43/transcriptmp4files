@@ -3,6 +3,7 @@
 [![English](https://img.shields.io/badge/lang-EN-blue?style=for-the-badge)](README.md)
 [![Português](https://img.shields.io/badge/lang-PT-green?style=for-the-badge)](README.pt-BR.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=for-the-badge)](LICENSE)
+[![Website](https://img.shields.io/badge/site-GitHub%20Pages-6ee7b7?style=for-the-badge)](https://mbastida43.github.io/transcriptmp4files/)
 
 Turn MP4 videos into text (**TXT**) and subtitles (**SRT**), **100% locally and for free**. Nothing leaves your computer: audio extraction runs on `ffmpeg` and transcription on [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with GGML models, the same stack used by [OpenWhispr](https://github.com/OpenWhispr/openwhispr).
 
