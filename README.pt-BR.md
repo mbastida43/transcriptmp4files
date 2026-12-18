@@ -35,7 +35,7 @@ O app inteiro são dois arquivos: `server.py` (só biblioteca padrão do Python,
 
 | Opção | O que faz |
 |---|---|
-| **Modelo Whisper** | `tiny`, `base` (padrão), `small`, `medium`, `large`, `large-q5`, `turbo`, `turbo-q5`, cada um com nota de precisão em ★ e velocidade (ex.: `★★☆☆☆ Base · Precisão razoável · Rápido`). Cada modelo é baixado na primeira vez que for escolhido (✓ = já baixado). |
+| **Modelo Whisper** | `tiny`, `base`, `small`, `medium` (padrão), `large`, `large-q5`, `turbo`, `turbo-q5`, cada um com nota de precisão em ★ e velocidade (ex.: `★★★★☆ Medium · Alta precisão · Lento · 1.5GB · recomendado`). Cada modelo é baixado na primeira vez que for escolhido (✓ = já baixado). |
 | **Idioma do áudio** | Detecção automática ou um de ~70 idiomas. Definir o idioma deixa mais rápido e preciso. |
 | **Traduzir para inglês** | Gera a tradução em inglês em vez do idioma original (`-tr`). |
 | **Dicionário personalizado** | Nomes e termos técnicos separados por vírgula (máx. 500 caracteres). Enviado ao Whisper como prompt para melhorar a grafia. |
@@ -48,7 +48,7 @@ Na primeira vez, o `server.py` automaticamente:
 
 1. Verifica se o `ffmpeg` está no `PATH` (encerra com a dica de instalação se não estiver).
 2. **Windows:** baixa os binários do whisper.cpp (release `b5907`, `whisper-bin-x64.zip`) para `./bin`.
-3. Baixa o modelo padrão (`base`, ~142 MB) do Hugging Face para `~/.cache/openwhispr/whisper-models/`. É a mesma pasta do OpenWhispr: quem já usa o app não baixa de novo.
+3. Baixa o modelo padrão (`medium`, ~1,5 GB, então a primeira inicialização leva alguns minutos) do Hugging Face para `~/.cache/openwhispr/whisper-models/`. É a mesma pasta do OpenWhispr: quem já usa o app não baixa de novo.
 
 ---
 
@@ -91,9 +91,9 @@ A transcrição roda na **CPU**. Disco e RAM dependem do modelo:
 | Modelo | Download / disco | RAM (aprox.) | Velocidade / qualidade |
 |---|---|---|---|
 | tiny | 75 MB | ~0,4 GB | mais rápido, menor qualidade |
-| base | 142 MB | ~0,5 GB | equilíbrio (**recomendado**) |
+| base | 142 MB | ~0,5 GB | equilíbrio |
 | small | 466 MB | ~1 GB | melhor qualidade, mais lento |
-| medium | 1,5 GB | ~2,5 GB | alta qualidade |
+| medium | 1,5 GB | ~2,5 GB | alta qualidade, mais lento (**padrão / recomendado**) |
 | large | 3 GB | ~4,5 GB | melhor qualidade, o mais lento |
 | large-q5 | 1,1 GB | ~2 GB | Large com 1/3 do download |
 | turbo | 1,6 GB | ~2,5 GB | rápido com boa qualidade |
@@ -102,7 +102,7 @@ A transcrição roda na **CPU**. Disco e RAM dependem do modelo:
 Considere também:
 
 - **Espaço temporário em disco:** mais ou menos o tamanho do MP4 durante o envio, mais o MP3/WAV (vídeo de 1 h ≈ 60 MB de MP3 + ~115 MB de WAV). Os arquivos ficam na pasta temporária do sistema (`%TEMP%\free-transcription-mp4` no Windows, `/tmp/free-transcription-mp4` no Linux/macOS).
-- **CPU:** qualquer CPU x64 serve; mais núcleos = mais rápido (todos são usados). Como referência, o `base` numa CPU moderna de 4–8 núcleos transcreve mais rápido que o tempo real.
+- **CPU:** qualquer CPU x64 serve; mais núcleos = mais rápido (todos são usados). Como referência, numa CPU moderna de 4–8 núcleos o `base` transcreve mais rápido que o tempo real e o `medium` leva mais ou menos a duração do vídeo.
 - **Internet:** só na primeira execução (binários) e na primeira vez que cada modelo é escolhido. Depois funciona totalmente offline.
 
 ---
@@ -127,7 +127,7 @@ Depois abra **http://localhost:8000** no navegador.
 | Variável | Padrão | Descrição |
 |---|---|---|
 | `PORT` | `8000` | Porta do servidor. |
-| `WHISPER_MODEL` | `base` | Modelo baixado ao iniciar e usado quando a interface não enviar nenhum. |
+| `WHISPER_MODEL` | `medium` | Modelo baixado ao iniciar e usado quando a interface não enviar nenhum. |
 
 ```bash
 # Windows (PowerShell)

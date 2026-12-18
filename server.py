@@ -18,7 +18,7 @@ WHISPER_MODELS = {
     "medium": "ggml-medium.bin", "large": "ggml-large-v3.bin", "large-q5": "ggml-large-v3-q5_0.bin",
     "turbo": "ggml-large-v3-turbo.bin", "turbo-q5": "ggml-large-v3-turbo-q5_0.bin",
 }
-MODEL = os.environ.get("WHISPER_MODEL", "base")
+MODEL = os.environ.get("WHISPER_MODEL", "medium")
 DL_LOCK = threading.Lock()  # ponytail: um download por vez, basta para uso local
 WHISPER_ZIP = "https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip"
 MODEL_URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/{}"

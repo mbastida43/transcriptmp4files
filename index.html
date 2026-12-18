@@ -43,6 +43,7 @@
   .grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:14px; padding:0 20px 20px; }
   .grid label { display:flex; flex-direction:column; gap:6px; font-size:.85rem; color:var(--mute); }
   .grid .full { grid-column:1/-1; }
+  .hint { color:var(--mute); font-size:.8rem; }
   .grid .check { flex-direction:row; align-items:center; align-self:end; min-height:40px; color:var(--text); }
   .grid select { width:100%; }
   .grid input[type=text] { background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:9px; }
@@ -66,6 +67,7 @@
     <div class="grid">
       <label class="full"><span data-i="model"></span>
         <select id="model"></select>
+        <small class="hint" data-i="hint"></small>
       </label>
       <label><span data-i="lang"></span>
         <select id="lang"></select>
@@ -128,7 +130,7 @@ const I18N = {
     ffmpeg_failed:'audio conversion failed (ffmpeg). Check that the file is a valid MP4 with an audio track. Details:',
     whisper_failed:'transcription failed (whisper.cpp). Try another model or check available memory. Details:',
     acc:['Low accuracy','Fair accuracy','Good accuracy','High accuracy','Best accuracy'],
-    speed:['Very slow','Slow','Medium speed','Fast','Very fast'], rec:'recommended',
+    speed:['Very slow','Slow','Medium speed','Fast','Very fast'], rec:'recommended', hint:'Recommended: Medium, the most accurate everyday choice, though slower. In a hurry? Base is several times faster.',
     left:'left', took:'in', min:'min', s:'s',
   },
   pt: {
@@ -145,7 +147,7 @@ const I18N = {
     ffmpeg_failed:'falha ao converter o áudio (ffmpeg). Verifique se o arquivo é um MP4 válido com faixa de áudio. Detalhes:',
     whisper_failed:'falha na transcrição (whisper.cpp). Tente outro modelo ou verifique a memória disponível. Detalhes:',
     acc:['Precisão baixa','Precisão razoável','Boa precisão','Alta precisão','Precisão máxima'],
-    speed:['Muito lento','Lento','Velocidade média','Rápido','Muito rápido'], rec:'recomendado',
+    speed:['Muito lento','Lento','Velocidade média','Rápido','Muito rápido'], rec:'recomendado', hint:'Recomendado: Medium, o mais preciso para o dia a dia, apesar de mais lento. Com pressa? O Base é várias vezes mais rápido.',
     left:'restantes', took:'em', min:'min', s:'s',
   },
 };
@@ -183,9 +185,9 @@ function setUi(l) {
   document.querySelectorAll('[data-i]').forEach(el => el.textContent = t(el.dataset.i));
   $('prompt').placeholder = (l === 'pt' ? 'ex.: ' : 'e.g. ') + 'OpenWhispr, Kubernetes, Python';
   document.querySelectorAll('[data-lang]').forEach(b => b.classList.toggle('on', b.dataset.lang === l));
-  const m = $('model').value || saved.model || 'base', lg = $('lang').value || saved.lang || 'auto';
+  const m = $('model').value || saved.model || 'medium', lg = $('lang').value || saved.lang || 'auto';
   $('model').innerHTML = MODELS.map(([id,n,sz,a,v]) =>
-    `<option value="${id}">${stars(a)}  ${n} · ${t('acc')[a-1]} · ${t('speed')[v-1]} · ${sz}${id === 'base' ? ` (${t('rec')})` : ''}${have[id] ? ' ✓' : ` (${t('firstDl')})`}</option>`).join('');
+    `<option value="${id}">${stars(a)}  ${n} · ${t('acc')[a-1]} · ${t('speed')[v-1]} · ${sz}${id === 'medium' ? ` · ${t('rec')}` : ''}${have[id] ? ' ✓' : ` (${t('firstDl')})`}</option>`).join('');
   $('lang').innerHTML = LANGS.map(([c,n]) => `<option value="${c}">${n || t(c)}</option>`).join('');
   $('model').value = m; $('lang').value = lg;
   syncOpts();
